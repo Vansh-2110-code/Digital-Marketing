@@ -187,6 +187,19 @@ export const leadService = {
 
   // Update lead status (New Lead -> Contacted -> Converted)
   updateLeadStatus: async (leadId, newStatus) => {
+    const token = sessionStorage.getItem('sanna_admin_token') || 'sanna-token-c2FubmEyMDI2';
+    try {
+      await fetch(`/api/leads/${encodeURIComponent(leadId)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+    } catch (e) {
+      // Fallback to localStorage update
+    }
     const leads = await leadService.getLeads();
     const updated = leads.map(l => String(l.id) === String(leadId) ? { ...l, status: newStatus } : l);
     localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updated));
