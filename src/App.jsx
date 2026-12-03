@@ -73,6 +73,7 @@ export default function App() {
   const handleGoHome = () => {
     window.history.pushState({}, '', '/');
     setIsThankYouPage(false);
+    window.__gtag_lead_fired = false;
     window.scrollTo(0, 0);
   };
 

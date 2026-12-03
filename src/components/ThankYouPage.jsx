@@ -20,6 +20,16 @@ export default function ThankYouPage({ onGoHome }) {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+
+    // Event snippet for Submit lead form (2) conversion page
+    if (!window.__gtag_lead_fired && typeof window.gtag === 'function') {
+      window.__gtag_lead_fired = true;
+      window.gtag('event', 'conversion', {
+        'send_to': 'AW-18362407543/qvfnCP6347EdEPe08LNE',
+        'value': 1.0,
+        'currency': 'INR'
+      });
+    }
   }, []);
 
   return (

@@ -27,6 +27,7 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
   // Change Password state
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -96,21 +97,26 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
     fetchLeads();
   };
 
-  const handleStatusChange = (id, status) => {
-    const updated = leadService.updateLeadStatus(id, status);
+  const handleStatusChange = async (id, status) => {
+    const updated = await leadService.updateLeadStatus(id, status);
     setLeads(updated);
   };
 
   const handleDeleteLead = async (id) => {
     if (confirmDeleteId === id) {
-      const updated = await leadService.deleteLead(id);
-      setLeads(updated);
-      setConfirmDeleteId(null);
+      setDeletingId(id);
+      try {
+        const updated = await leadService.deleteLead(id);
+        setLeads(updated);
+      } finally {
+        setDeletingId(null);
+        setConfirmDeleteId(null);
+      }
     } else {
       setConfirmDeleteId(id);
       setTimeout(() => {
         setConfirmDeleteId((prev) => (prev === id ? null : prev));
-      }, 3000);
+      }, 5000);
     }
   };
 
@@ -122,12 +128,13 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
   };
 
   const filteredLeads = leads.filter(l => {
+    const query = search.toLowerCase();
     const matchesSearch = 
-      l.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      l.companyName.toLowerCase().includes(search.toLowerCase()) ||
-      l.mobileNumber.includes(search) ||
-      l.email.toLowerCase().includes(search.toLowerCase()) ||
-      l.serviceInterested.toLowerCase().includes(search.toLowerCase());
+      (l.fullName || '').toLowerCase().includes(query) ||
+      (l.companyName || '').toLowerCase().includes(query) ||
+      (l.mobileNumber || '').includes(search) ||
+      (l.email || '').toLowerCase().includes(query) ||
+      (l.serviceInterested || '').toLowerCase().includes(query);
 
     const matchesStatus = filterStatus === 'all' || l.status === filterStatus;
 
@@ -398,7 +405,7 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
                         </select>
 
                         <a
-                          href={`https://wa.me/${lead.mobileNumber.replace(/[^0-9]/g, '')}?text=Hi%20${encodeURIComponent(lead.fullName)},%20this%20is%20Sanna%20Innovations%20following%20up%20on%20your%20${encodeURIComponent(lead.serviceInterested)}%20inquiry.`}
+                          href={`https://wa.me/${(lead.mobileNumber || '').replace(/[^0-9]/g, '')}?text=Hi%20${encodeURIComponent(lead.fullName || '')},%20this%20is%20Sanna%20Innovations%20following%20up%20on%20your%20${encodeURIComponent(lead.serviceInterested || '')}%20inquiry.`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 rounded-lg bg-emerald-950/60 text-emerald-400 hover:bg-emerald-900 border border-emerald-500/40"
@@ -409,7 +416,8 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
 
                         <button
                           onClick={() => handleDeleteLead(lead.id)}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                          disabled={deletingId === lead.id}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50 ${
                             confirmDeleteId === lead.id
                               ? 'bg-red-600 text-white animate-pulse shadow-md shadow-red-600/30'
                               : 'bg-red-950/60 text-red-400 hover:bg-red-900 border border-red-500/40'
@@ -417,7 +425,7 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
                           title={confirmDeleteId === lead.id ? "Click again to permanently delete lead" : "Delete Lead"}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          {confirmDeleteId === lead.id ? 'Confirm Delete?' : ''}
+                          {deletingId === lead.id ? 'Deleting...' : confirmDeleteId === lead.id ? 'Confirm Delete?' : ''}
                         </button>
                       </div>
                     </div>

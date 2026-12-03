@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { leadService } from '../services/leadService';
+import { sanitizePhoneInput, validateLeadFields } from '../utils/formValidation';
 
 export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
   const [formData, setFormData] = useState({
@@ -26,6 +27,7 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
     serviceInterested: 'Performance Marketing (Google & Meta Ads)'
   });
 
+  const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -67,16 +69,34 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
     return () => clearTimeout(timeout);
   }, [currentText, isDeleting, wordIndex]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const validationErrors = validateLeadFields({
+      name: formData.fullName,
+      company: formData.companyName,
+      requireCompany: true,
+      phone: formData.mobileNumber,
+      email: formData.email
+    });
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
     setIsSubmitting(true);
-    // Save lead to memory/localStorage
-    leadService.saveLead(formData);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      // Redirect to dedicated Thank You Page
-      window.location.href = `/thank-you?name=${encodeURIComponent(formData.fullName)}`;
-    }, 400);
+    const cleanedData = {
+      ...formData,
+      fullName: formData.fullName.trim(),
+      companyName: formData.companyName.trim(),
+      mobileNumber: formData.mobileNumber.trim(),
+      email: formData.email.trim()
+    };
+    await leadService.saveLead(cleanedData);
+    setIsSubmitting(false);
+    // Redirect to dedicated Thank You Page
+    window.location.href = `/thank-you?name=${encodeURIComponent(cleanedData.fullName)}`;
   };
 
   return (
@@ -233,7 +253,7 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} noValidate className="space-y-4">
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1">Full Name *</label>
                     <input
@@ -241,9 +261,15 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
                       required
                       placeholder="e.g. Rahul Sharma"
                       value={formData.fullName}
-                      onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all"
+                      onChange={(e) => {
+                        setFormData({ ...formData, fullName: e.target.value });
+                        if (errors.name) setErrors({ ...errors, name: '' });
+                      }}
+                      className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all ${
+                        errors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-700/80 focus:border-red-500 focus:ring-red-500'
+                      }`}
                     />
+                    {errors.name && <p className="text-[11px] text-red-400 mt-1">{errors.name}</p>}
                   </div>
 
                   <div>
@@ -253,9 +279,15 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
                       required
                       placeholder="e.g. Apex Tech Solutions"
                       value={formData.companyName}
-                      onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all"
+                      onChange={(e) => {
+                        setFormData({ ...formData, companyName: e.target.value });
+                        if (errors.company) setErrors({ ...errors, company: '' });
+                      }}
+                      className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all ${
+                        errors.company ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-700/80 focus:border-red-500 focus:ring-red-500'
+                      }`}
                     />
+                    {errors.company && <p className="text-[11px] text-red-400 mt-1">{errors.company}</p>}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -263,12 +295,21 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
                       <label className="block text-xs font-medium text-slate-300 mb-1">Mobile Number *</label>
                       <input
                         type="tel"
+                        inputMode="tel"
                         required
+                        maxLength={18}
                         placeholder="+91 98765 43210"
                         value={formData.mobileNumber}
-                        onChange={(e) => setFormData({ ...formData, mobileNumber: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all"
+                        onChange={(e) => {
+                          const sanitized = sanitizePhoneInput(e.target.value);
+                          setFormData({ ...formData, mobileNumber: sanitized });
+                          if (errors.phone) setErrors({ ...errors, phone: '' });
+                        }}
+                        className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all ${
+                          errors.phone ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-700/80 focus:border-red-500 focus:ring-red-500'
+                        }`}
                       />
+                      {errors.phone && <p className="text-[11px] text-red-400 mt-1">{errors.phone}</p>}
                     </div>
 
                     <div>
@@ -278,9 +319,15 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
                         required
                         placeholder="rahul@company.com"
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-all"
+                        onChange={(e) => {
+                          setFormData({ ...formData, email: e.target.value });
+                          if (errors.email) setErrors({ ...errors, email: '' });
+                        }}
+                        className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all ${
+                          errors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-700/80 focus:border-red-500 focus:ring-red-500'
+                        }`}
                       />
+                      {errors.email && <p className="text-[11px] text-red-400 mt-1">{errors.email}</p>}
                     </div>
                   </div>
 

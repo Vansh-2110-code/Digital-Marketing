@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Sparkles, CheckCircle2, Send, Calendar, Phone, Clock, ShieldCheck } from 'lucide-react';
 import { leadService } from '../services/leadService';
+import { sanitizePhoneInput, validateLeadFields } from '../utils/formValidation';
 
 export default function AuditModal({ isOpen, onClose, title = "Free Marketing Audit" }) {
   const [form, setForm] = useState({
@@ -11,22 +12,39 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
     monthlyBudget: '50k - 1L',
     notes: ''
   });
+  const [errors, setErrors] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const validationErrors = validateLeadFields({
+      name: form.name,
+      phone: form.phone,
+      email: form.email
+    });
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setErrors({});
     setLoading(true);
-    // Save lead to memory/localStorage
-    leadService.saveLead(form);
-    setTimeout(() => {
-      setLoading(false);
-      onClose();
-      // Redirect to dedicated Thank You Page
-      window.location.href = `/thank-you?name=${encodeURIComponent(form.name)}`;
-    }, 400);
+    const cleanedForm = {
+      ...form,
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim(),
+      websiteUrl: form.websiteUrl.trim()
+    };
+    await leadService.saveLead(cleanedForm);
+    setLoading(false);
+    onClose();
+    // Redirect to dedicated Thank You Page
+    window.location.href = `/thank-you?name=${encodeURIComponent(cleanedForm.name)}`;
   };
 
   return (
@@ -70,7 +88,7 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
               <p className="text-xs text-slate-400 mt-1">Get a custom audit of your Google Ads, SEO rankings, and website conversion performance.</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3.5">
+            <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">Your Full Name *</label>
                 <input
@@ -78,9 +96,15 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
                   required
                   placeholder="e.g. Vikram Rao"
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500"
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    if (errors.name) setErrors({ ...errors, name: '' });
+                  }}
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border text-xs text-white placeholder-slate-500 focus:outline-none ${
+                    errors.name ? 'border-red-500' : 'border-slate-700 focus:border-red-500'
+                  }`}
                 />
+                {errors.name && <p className="text-[11px] text-red-400 mt-1">{errors.name}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -88,12 +112,21 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
                   <label className="block text-xs font-medium text-slate-300 mb-1">Phone / WhatsApp *</label>
                   <input
                     type="tel"
+                    inputMode="tel"
                     required
+                    maxLength={18}
                     placeholder="+91 98765 43210"
                     value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500"
+                    onChange={(e) => {
+                      const sanitized = sanitizePhoneInput(e.target.value);
+                      setForm({ ...form, phone: sanitized });
+                      if (errors.phone) setErrors({ ...errors, phone: '' });
+                    }}
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border text-xs text-white placeholder-slate-500 focus:outline-none ${
+                      errors.phone ? 'border-red-500' : 'border-slate-700 focus:border-red-500'
+                    }`}
                   />
+                  {errors.phone && <p className="text-[11px] text-red-400 mt-1">{errors.phone}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">Work Email *</label>
@@ -102,9 +135,15 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
                     required
                     placeholder="vikram@company.com"
                     value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500"
+                    onChange={(e) => {
+                      setForm({ ...form, email: e.target.value });
+                      if (errors.email) setErrors({ ...errors, email: '' });
+                    }}
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border text-xs text-white placeholder-slate-500 focus:outline-none ${
+                      errors.email ? 'border-red-500' : 'border-slate-700 focus:border-red-500'
+                    }`}
                   />
+                  {errors.email && <p className="text-[11px] text-red-400 mt-1">{errors.email}</p>}
                 </div>
               </div>
 

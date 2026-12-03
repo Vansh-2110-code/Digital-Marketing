@@ -4,9 +4,25 @@
  */
 
 const LEADS_STORAGE_KEY = 'sanna_innovations_leads_v1';
+const DELETED_IDS_KEY = 'sanna_deleted_lead_ids';
 const AUTH_KEY = 'sanna_admin_authenticated';
 const PASSWORD_STORAGE_KEY = 'sanna_admin_custom_password';
 const INITIAL_DEFAULT_PASSWORD = 'sanna2026';
+
+function getDeletedIds() {
+  try {
+    const raw = localStorage.getItem(DELETED_IDS_KEY);
+    return raw ? JSON.parse(raw).map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function addDeletedId(id) {
+  const ids = new Set(getDeletedIds());
+  ids.add(String(id));
+  localStorage.setItem(DELETED_IDS_KEY, JSON.stringify([...ids]));
+}
 
 export const leadService = {
   // Get current admin password
@@ -48,17 +64,20 @@ export const leadService = {
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.leads)) {
-          const formatted = data.leads.map(l => ({
-            id: l.id,
-            fullName: l.name || l.fullName || 'Anonymous',
-            companyName: l.company || l.companyName || 'N/A',
-            mobileNumber: l.phone || l.mobileNumber || 'N/A',
-            email: l.email || 'N/A',
-            serviceInterested: Array.isArray(l.services) ? l.services.join(', ') : (l.serviceInterested || 'General Inquiry'),
-            monthlyBudget: l.budget || l.monthlyBudget || 'N/A',
-            submittedAt: l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : (l.submittedAt || 'N/A'),
-            status: l.status === 'New' ? 'New Lead' : (l.status || 'New Lead')
-          }));
+          const deletedIds = getDeletedIds();
+          const formatted = data.leads
+            .map((l, idx) => ({
+              id: l.id ?? l._id ?? `SI-${idx}`,
+              fullName: l.name || l.fullName || 'Anonymous',
+              companyName: l.company || l.companyName || 'N/A',
+              mobileNumber: l.phone || l.mobileNumber || 'N/A',
+              email: l.email || 'N/A',
+              serviceInterested: Array.isArray(l.services) ? l.services.join(', ') : (l.serviceInterested || 'General Inquiry'),
+              monthlyBudget: l.budget || l.monthlyBudget || 'N/A',
+              submittedAt: l.createdAt ? new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : (l.submittedAt || 'N/A'),
+              status: l.status === 'New' ? 'New Lead' : (l.status || 'New Lead')
+            }))
+            .filter(l => !deletedIds.includes(String(l.id)));
           localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(formatted));
           return formatted;
         }
@@ -69,7 +88,10 @@ export const leadService = {
 
     try {
       const data = localStorage.getItem(LEADS_STORAGE_KEY);
-      if (data) return JSON.parse(data);
+      if (data) {
+        const deletedIds = getDeletedIds();
+        return JSON.parse(data).filter(l => !deletedIds.includes(String(l.id)));
+      }
       if (localStorage.getItem('sanna_leads_cleared') === 'true') return [];
     } catch (e) {
       console.error('Error reading leads from storage:', e);
@@ -135,17 +157,23 @@ export const leadService = {
   deleteLead: async (leadId) => {
     try {
       const token = sessionStorage.getItem('sanna_admin_token') || 'sanna-token-c2FubmEyMDI2';
+      let apiDeleted = false;
       try {
-        await fetch(`/api/leads/${leadId}`, {
+        const res = await fetch(`/api/leads/${encodeURIComponent(leadId)}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
+        apiDeleted = res.ok;
       } catch (e) {
         // Fallback
       }
 
-      const currentLeads = leadService.getLeads();
-      const updated = currentLeads.filter(l => l.id !== leadId);
+      if (!apiDeleted) {
+        addDeletedId(leadId);
+      }
+
+      const currentLeads = await leadService.getLeads();
+      const updated = currentLeads.filter(l => String(l.id) !== String(leadId));
       localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updated));
       if (updated.length === 0) {
         localStorage.setItem('sanna_leads_cleared', 'true');
@@ -153,14 +181,14 @@ export const leadService = {
       return updated;
     } catch (e) {
       console.error('Error deleting lead:', e);
-      return leadService.getLeads();
+      return await leadService.getLeads();
     }
   },
 
   // Update lead status (New Lead -> Contacted -> Converted)
-  updateLeadStatus: (leadId, newStatus) => {
-    const leads = leadService.getLeads();
-    const updated = leads.map(l => l.id === leadId ? { ...l, status: newStatus } : l);
+  updateLeadStatus: async (leadId, newStatus) => {
+    const leads = await leadService.getLeads();
+    const updated = leads.map(l => String(l.id) === String(leadId) ? { ...l, status: newStatus } : l);
     localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updated));
     return updated;
   },
@@ -180,6 +208,7 @@ export const leadService = {
 
       localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify([]));
       localStorage.setItem('sanna_leads_cleared', 'true');
+      localStorage.removeItem(DELETED_IDS_KEY);
       return [];
     } catch (e) {
       console.error('Error clearing leads:', e);
@@ -196,8 +225,8 @@ export const leadService = {
   },
 
   // Export leads to CSV file
-  exportToCSV: () => {
-    const leads = leadService.getLeads();
+  exportToCSV: async () => {
+    const leads = await leadService.getLeads();
     if (leads.length === 0) {
       alert('No leads available to export.');
       return;

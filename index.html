@@ -1,29 +1,56 @@
-<!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
-  <head>
-    <meta charset="UTF-8" />
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18362407543"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
 
-      gtag('config', 'AW-18362407543');
-    </script>
-    <link rel="icon" type="image/png" href="/sanna_logo_golden_New.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sanna Innovations | Digital Marketing & Performance Agency Bangalore</title>
-    <meta name="description" content="Sanna Innovations is Bangalore's leading digital marketing agency specializing in Google Ads, Meta Ads, 3D logo design, technical SEO, and AEO. Delivering Reality..." />
-    <meta name="keywords" content="Digital Marketing Bangalore, Google Ads Agency Bangalore, SEO Agency Bangalore, 3D Logo Design, Performance Marketing, AEO Agency, GEO Search Optimization" />
-    
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18362407543"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
 
-    <!-- Structured JSON-LD Schema for AEO & GEO Search Engine Optimization -->
-    <script type="application/ld+json">
+    gtag('config', 'AW-18362407543');
+  </script>
+
+  <!-- Event snippet for Page view conversion page -->
+  <script>
+    if (!window.location.pathname.includes('thank-you') && !window.location.hash.includes('thank-you')) {
+      gtag('event', 'conversion', {
+        'send_to': 'AW-18362407543/iAe7CJOX2bEdEPe08LNE',
+        'value': 1.0,
+        'currency': 'INR'
+      });
+    }
+  </script>
+
+  <!-- Event snippet for Submit lead form (2) conversion page -->
+  <script>
+    if (window.location.pathname.includes('thank-you') || window.location.hash.includes('thank-you')) {
+      window.__gtag_lead_fired = true;
+      gtag('event', 'conversion', {
+        'send_to': 'AW-18362407543/qvfnCP6347EdEPe08LNE',
+        'value': 1.0,
+        'currency': 'INR'
+      });
+    }
+  </script>
+  <link rel="icon" type="image/png" href="/sanna_logo_golden_New.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sanna Innovations | Digital Marketing & Performance Agency Bangalore</title>
+  <meta name="description"
+    content="Sanna Innovations is Bangalore's leading digital marketing agency specializing in Google Ads, Meta Ads, 3D logo design, technical SEO, and AEO. Delivering Reality..." />
+  <meta name="keywords"
+    content="Digital Marketing Bangalore, Google Ads Agency Bangalore, SEO Agency Bangalore, 3D Logo Design, Performance Marketing, AEO Agency, GEO Search Optimization" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- Structured JSON-LD Schema for AEO & GEO Search Engine Optimization -->
+  <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
@@ -89,9 +116,11 @@
       }
     }
     </script>
-  </head>
-  <body class="bg-[#0B0F17] text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white min-h-screen">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+</head>
+
+<body class="bg-[#0B0F17] text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-white min-h-screen">
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
 </html>
