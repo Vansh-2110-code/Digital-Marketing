@@ -109,13 +109,14 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
       company_website: companyWebsite
     };
     const result = await leadService.saveLead(cleanedData);
-    setIsSubmitting(false);
 
     if (result?.success) {
-      // Redirect to dedicated Thank You Page (fires Google Ads conversion only on 200/201 OK)
+      // Keep button locked while navigating to Thank You Page (fires Google Ads conversion only on 200/201 OK)
       window.location.href = `/thank-you?name=${encodeURIComponent(cleanedData.fullName)}`;
       return;
     }
+
+    setIsSubmitting(false);
 
     if (result?.dropped) {
       // Honeypot triggered: show non-converting confirmation without firing Google Ads conversion

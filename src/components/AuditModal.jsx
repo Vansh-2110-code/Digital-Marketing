@@ -56,14 +56,15 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
       company_website: companyWebsite
     };
     const result = await leadService.saveLead(cleanedForm);
-    setLoading(false);
 
     if (result?.success) {
       onClose();
-      // Redirect to dedicated Thank You Page (fires Google Ads conversion only on 200/201 OK)
+      // Keep button locked while navigating to Thank You Page (fires Google Ads conversion only on 200/201 OK)
       window.location.href = `/thank-you?name=${encodeURIComponent(cleanedForm.name)}`;
       return;
     }
+
+    setLoading(false);
 
     if (result?.dropped) {
       setIsSubmitted(true);
