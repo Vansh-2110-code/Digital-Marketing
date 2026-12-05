@@ -17,6 +17,7 @@ import {
 
 import { leadService } from '../services/leadService';
 import { sanitizePhoneInput, validateLeadFields } from '../utils/formValidation';
+import { TurnstileWidget, HoneypotField } from './TurnstileWidget';
 
 export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
   const [formData, setFormData] = useState({
@@ -27,6 +28,10 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
     serviceInterested: 'Performance Marketing (Google & Meta Ads)'
   });
 
+  const [companyWebsite, setCompanyWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [submitError, setSubmitError] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -71,6 +76,8 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const validationErrors = validateLeadFields({
       name: formData.fullName,
       company: formData.companyName,
@@ -84,19 +91,41 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
       return;
     }
 
+    if (!companyWebsite.trim() && !turnstileToken) {
+      setSubmitError('Please wait for security verification to complete.');
+      return;
+    }
+
     setErrors({});
+    setSubmitError('');
     setIsSubmitting(true);
     const cleanedData = {
       ...formData,
       fullName: formData.fullName.trim(),
       companyName: formData.companyName.trim(),
       mobileNumber: formData.mobileNumber.trim(),
-      email: formData.email.trim()
+      email: formData.email.trim(),
+      turnstileToken,
+      company_website: companyWebsite
     };
-    await leadService.saveLead(cleanedData);
+    const result = await leadService.saveLead(cleanedData);
     setIsSubmitting(false);
-    // Redirect to dedicated Thank You Page
-    window.location.href = `/thank-you?name=${encodeURIComponent(cleanedData.fullName)}`;
+
+    if (result?.success) {
+      // Redirect to dedicated Thank You Page (fires Google Ads conversion only on 200/201 OK)
+      window.location.href = `/thank-you?name=${encodeURIComponent(cleanedData.fullName)}`;
+      return;
+    }
+
+    if (result?.dropped) {
+      // Honeypot triggered: show non-converting confirmation without firing Google Ads conversion
+      setSubmitted(true);
+      setTurnstileReset((prev) => prev + 1);
+      return;
+    }
+
+    setSubmitError(result?.error || 'Verification failed. Please try again.');
+    setTurnstileReset((prev) => prev + 1);
   };
 
   return (
@@ -347,6 +376,22 @@ export default function HeroSection({ onOpenAuditModal, onOpenCallModal }) {
                       <option value="Full Digital Growth Package">Full Digital Growth Package</option>
                     </select>
                   </div>
+
+                  <HoneypotField value={companyWebsite} onChange={setCompanyWebsite} />
+
+                  <TurnstileWidget
+                    onVerify={(token) => {
+                      setTurnstileToken(token);
+                      if (token && submitError) setSubmitError('');
+                    }}
+                    resetSignal={turnstileReset}
+                  />
+
+                  {submitError && (
+                    <p className="text-xs text-red-400 text-center bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                      {submitError}
+                    </p>
+                  )}
 
                   <button
                     type="submit"

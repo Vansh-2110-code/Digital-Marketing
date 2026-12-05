@@ -99,40 +99,55 @@ export const leadService = {
     return [];
   },
 
-  // Save a new lead cleanly to backend API database & local fallback
+  // Save a new lead cleanly to backend API database; never treat rejected/bot requests as successful
   saveLead: async (leadData) => {
-    try {
-      const payload = {
-        name: leadData.fullName || leadData.name || 'Anonymous',
-        email: leadData.email && leadData.email.includes('@') ? leadData.email : 'connect@sannainnovations.com',
-        phone: leadData.mobileNumber || leadData.phone || 'N/A',
-        company: leadData.companyName || leadData.websiteUrl || 'N/A',
-        services: Array.isArray(leadData.services)
-          ? leadData.services
-          : [leadData.serviceInterested || leadData.title || 'General Growth Audit'],
-        budget: leadData.monthlyBudget || leadData.budget || '$3,000 - $7,500',
-        message: leadData.notes || leadData.message || leadData.requirements || ''
-      };
+    const payload = {
+      name: leadData.fullName || leadData.name || 'Anonymous',
+      email: leadData.email && leadData.email.includes('@') ? leadData.email : '',
+      phone: leadData.mobileNumber || leadData.phone || '',
+      company: leadData.companyName || leadData.websiteUrl || 'N/A',
+      services: Array.isArray(leadData.services)
+        ? leadData.services
+        : [leadData.serviceInterested || leadData.title || 'General Growth Audit'],
+      budget: leadData.monthlyBudget || leadData.budget || '$3,000 - $7,500',
+      message: leadData.notes || leadData.message || leadData.requirements || '',
+      turnstileToken: leadData.turnstileToken || '',
+      company_website: leadData.company_website || ''
+    };
 
+    try {
+      const response = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      let apiRes = {};
       try {
-        const response = await fetch('/api/leads', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (response.ok) {
-          const apiRes = await response.json();
-          console.log('✅ Lead saved to backend database:', apiRes);
-        } else {
-          console.warn('Backend API returned error:', response.status);
-        }
-      } catch (apiErr) {
-        console.warn('⚠️ API lead save failed:', apiErr);
+        apiRes = await response.json();
+      } catch {
+        apiRes = {};
+      }
+
+      if (!response.ok) {
+        return {
+          success: false,
+          status: response.status,
+          error: apiRes.error || 'Verification failed. Please try again.'
+        };
+      }
+
+      if (apiRes.dropped) {
+        return {
+          success: false,
+          dropped: true,
+          message: apiRes.message || 'Submission received.'
+        };
       }
 
       const currentLeads = await leadService.getLeads();
       const newLead = {
-        id: 'SI-' + Date.now().toString().slice(-6),
+        id: apiRes.leadId || ('SI-' + Date.now().toString().slice(-6)),
         fullName: payload.name,
         companyName: payload.company,
         mobileNumber: payload.phone,
@@ -143,13 +158,16 @@ export const leadService = {
         status: 'New Lead'
       };
 
-      const updated = [newLead, ...currentLeads.filter(l => l.id !== newLead.id)];
+      const updated = [newLead, ...currentLeads.filter(l => String(l.id) !== String(newLead.id))];
       localStorage.setItem(LEADS_STORAGE_KEY, JSON.stringify(updated));
       localStorage.removeItem('sanna_leads_cleared');
-      return newLead;
-    } catch (e) {
-      console.error('Error saving lead:', e);
-      return null;
+      return { success: true, lead: newLead };
+    } catch (apiErr) {
+      console.warn('⚠️ API lead save failed:', apiErr);
+      return {
+        success: false,
+        error: 'Unable to reach the server right now. Please try again in a moment.'
+      };
     }
   },
 

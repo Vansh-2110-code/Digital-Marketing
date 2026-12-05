@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Sparkles, CheckCircle2, Send, Calendar, Phone, Clock, ShieldCheck } from 'lucide-react';
 import { leadService } from '../services/leadService';
 import { sanitizePhoneInput, validateLeadFields } from '../utils/formValidation';
+import { TurnstileWidget, HoneypotField } from './TurnstileWidget';
 
 export default function AuditModal({ isOpen, onClose, title = "Free Marketing Audit" }) {
   const [form, setForm] = useState({
@@ -12,6 +13,10 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
     monthlyBudget: '50k - 1L',
     notes: ''
   });
+  const [companyWebsite, setCompanyWebsite] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [submitError, setSubmitError] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -20,6 +25,8 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
     const validationErrors = validateLeadFields({
       name: form.name,
       phone: form.phone,
@@ -31,20 +38,41 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
       return;
     }
 
+    if (!companyWebsite.trim() && !turnstileToken) {
+      setSubmitError('Please wait for security verification to complete.');
+      return;
+    }
+
     setErrors({});
+    setSubmitError('');
     setLoading(true);
     const cleanedForm = {
       ...form,
       name: form.name.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
-      websiteUrl: form.websiteUrl.trim()
+      websiteUrl: form.websiteUrl.trim(),
+      turnstileToken,
+      company_website: companyWebsite
     };
-    await leadService.saveLead(cleanedForm);
+    const result = await leadService.saveLead(cleanedForm);
     setLoading(false);
-    onClose();
-    // Redirect to dedicated Thank You Page
-    window.location.href = `/thank-you?name=${encodeURIComponent(cleanedForm.name)}`;
+
+    if (result?.success) {
+      onClose();
+      // Redirect to dedicated Thank You Page (fires Google Ads conversion only on 200/201 OK)
+      window.location.href = `/thank-you?name=${encodeURIComponent(cleanedForm.name)}`;
+      return;
+    }
+
+    if (result?.dropped) {
+      setIsSubmitted(true);
+      setTurnstileReset((prev) => prev + 1);
+      return;
+    }
+
+    setSubmitError(result?.error || 'Verification failed. Please try again.');
+    setTurnstileReset((prev) => prev + 1);
   };
 
   return (
@@ -172,6 +200,22 @@ export default function AuditModal({ isOpen, onClose, title = "Free Marketing Au
                   <option value="3L+">₹3,00,000+ / month</option>
                 </select>
               </div>
+
+              <HoneypotField value={companyWebsite} onChange={setCompanyWebsite} />
+
+              <TurnstileWidget
+                onVerify={(token) => {
+                  setTurnstileToken(token);
+                  if (token && submitError) setSubmitError('');
+                }}
+                resetSignal={turnstileReset}
+              />
+
+              {submitError && (
+                <p className="text-xs text-red-400 text-center bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                  {submitError}
+                </p>
+              )}
 
               <button
                 type="submit"
