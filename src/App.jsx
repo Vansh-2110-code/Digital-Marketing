@@ -60,6 +60,16 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (adminModalOpen && typeof window.clarity === 'function') {
+      try {
+        window.clarity('stop');
+      } catch {
+        // Ignore if Clarity has not initialized
+      }
+    }
+  }, [adminModalOpen]);
+
   const handleOpenAuditModal = (title = 'Free Marketing Audit') => {
     setModalTitle(title);
     setAuditModalOpen(true);

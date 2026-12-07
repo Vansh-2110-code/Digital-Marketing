@@ -142,7 +142,7 @@ export default function AdminLeadsModal({ isOpen, onClose }) {
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div data-clarity-mask="true" className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
       <div className="bg-[#0B0F17] border border-red-500/40 rounded-3xl max-w-5xl w-full p-6 sm:p-8 relative shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         
         {/* Top Glow Bar */}
